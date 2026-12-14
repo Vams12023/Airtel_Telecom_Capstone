@@ -21,7 +21,7 @@ np.random.seed(SEED)
 warnings.filterwarnings("ignore")
 
 # Project paths
-PROJECT_DIR = "/content/Airtel_capstone_first_repo"
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(PROJECT_DIR, "outputs")
 
 INPUT_FILE = os.path.join(

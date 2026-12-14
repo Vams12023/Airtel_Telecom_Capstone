@@ -1,3 +1,4 @@
+from pathlib import Path
 
 import streamlit as st
 import pandas as pd
@@ -12,7 +13,7 @@ st.title("Airtel Care Assistant")
 
 
 # Load the selected RAG configuration
-with open("/content/outputs/rag_choice.json") as f:
+with open(Path(__file__).resolve().parent / "outputs" / "rag_choice.json") as f:
     RAG_CHOICE = json.load(f)
 
 
@@ -20,7 +21,7 @@ with open("/content/outputs/rag_choice.json") as f:
 @st.cache_resource
 def load_retrieval_data():
 
-    articles = pd.read_csv("/content/data/kb_articles.csv")
+    articles = pd.read_csv(Path(__file__).resolve().parent / "data" / "kb_articles.csv")
 
     chunks = build_chunks(
         articles,

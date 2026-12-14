@@ -302,3 +302,77 @@ The final clean logistic regression model achieved an out-of-fold ROC-AUC of 0.8
 - Low risk: 1,776 subscribers, with an actual churn rate of 4.67%.
 
 These risk groups provide a practical basis for prioritising retention outreach while keeping leakage, class imbalance and contact economics in consideration.
+
+# Part E — Extraction, RAG, Guardrails and Application
+
+## E1. Structured Information Extraction
+
+A structured extraction pipeline was developed to convert customer-support messages into records following a predefined JSON contract.
+
+The contract validates the required fields, data types, nullable values, and permitted categories. Prompt cleaning removes unnecessary characters and normalises whitespace before sending text for extraction.
+
+Results:
+- Accepted records: 293
+- Rejected records: 7
+- Issue-type agreement: 100%
+- Prompt input size reduced from 30,747 to 28,469 characters.
+- Prompt cleaning reduction: 7.41%.
+
+The contract validator checks extracted records before they are accepted. Invalid or incomplete records are not treated as valid structured outputs.
+
+## E2. Retrieval-Augmented Generation (RAG)
+
+Two retrieval approaches were evaluated: article-based chunks and smaller text-window chunks.
+
+| Evaluation measure | Article strategy | Window strategy |
+|---|---:|---:|
+| Hit@1 | 70.00% | 73.33% |
+| Number of chunks | 16 | 44 |
+
+The article-based strategy was selected because it uses fewer chunks while retaining useful retrieval performance.
+
+Selected configuration:
+- Strategy: Article-based retrieval
+- Top-k: 3
+- Similarity threshold: 0.30
+
+The retrieval evaluation indicates that window-based retrieval achieved a slightly higher hit@1 score in this experiment. Article-based retrieval was selected as the more compact retrieval representation, rather than because it had the highest hit rate.
+
+## E3. Guardrails and Rate Limiting
+
+Guardrails were implemented to validate inputs and outputs and to control request frequency. The project includes checks intended to prevent invalid requests and protect the extraction and response workflow.
+
+Rate-limiting and guardrail test results are saved in the `outputs/` directory. These controls provide a basic application-level safety layer; they do not replace production authentication, monitoring, or infrastructure-level protection.
+
+## E4. Streamlit Application and Testing
+
+A Streamlit application was created to bring the telecom support workflow together. It uses the extraction contract, retrieval configuration, knowledge-base articles, and supporting response logic.
+
+The application tests were executed using Streamlit AppTest:
+- Application tests: 5 passed.
+- Chart tests: 3 passed.
+
+These tests verify the covered application and chart behaviours. They do not constitute a complete production deployment or security assessment.
+
+## E5. Priority Queue and Retention Evaluation
+
+A priority-queue workflow was implemented to compare urgency-based ticket selection with a risk-aware approach.
+
+| Measure | Result |
+|---|---:|
+| Overall base churn rate | 13.86% |
+| Urgency-only distinct subscribers | 25 |
+| Urgency-only churn rate | 12.00% |
+| Risk-aware distinct subscribers | 23 |
+| Risk-aware churn rate | 60.87% |
+| Risk-aware lift over base churn rate | 4.39× |
+| Low-band tickets in urgency-only selection | 17 |
+
+The risk-aware queue identified a smaller group of distinct subscribers with a substantially higher observed churn rate than the overall base rate. This supports prioritising customers using both ticket urgency and churn risk, rather than urgency alone.
+
+These results are based on the project dataset and should be treated as an evaluation of the selection approach, not a guarantee of future retention outcomes.
+
+### Part E Conclusion
+
+Part E combines structured extraction, retrieval-augmented generation, guardrails, a Streamlit interface, and risk-aware queue prioritisation. The completed tests and evaluation outputs provide evidence for the implemented workflow while highlighting that production use would require additional operational, security, and monitoring controls.
+

@@ -1,4 +1,3 @@
-
 import json
 
 CONTRACT = {
@@ -20,13 +19,12 @@ CONTRACT = {
     "amount_inr": {"type": "number", "nullable": True}
 }
 
-%%writefile -a contract.py
 
 def clean_for_prompt(text):
     return " ".join(text.replace("!", "").split())
 
-def build_prompt(text, feedback=""):
 
+def build_prompt(text, feedback=""):
     prompt = (
         "Write only valid JSON following this contract\n"
         + json.dumps(CONTRACT)
@@ -39,22 +37,8 @@ def build_prompt(text, feedback=""):
 
     return prompt
 
-def build_prompt(text, feedback=""):
-
-    prompt = (
-        "Write only valid JSON following this contract\n"
-        + json.dumps(CONTRACT)
-    )
-
-    if feedback:
-        prompt += "\n" + feedback
-
-    prompt += "\nMESSAGE: " + clean_for_prompt(text)
-
-    return prompt
 
 def check(result):
-
     problems = []
 
     for field, rule in CONTRACT.items():

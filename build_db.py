@@ -6,14 +6,15 @@ BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 OUTPUTS = BASE / "outputs"
 DB_PATH = DATA / "care.db"
+TEMP_DB_PATH = DATA / "care_build_tmp.db"
 
 OUTPUTS.mkdir(exist_ok=True)
 
-# Rebuild the database from the clean source files.
-if DB_PATH.exists():
-    DB_PATH.unlink()
+# Build separately so a failed rebuild cannot destroy the existing database.
+if TEMP_DB_PATH.exists():
+    TEMP_DB_PATH.unlink()
 
-con = sqlite3.connect(DB_PATH)
+con = sqlite3.connect(TEMP_DB_PATH)
 con.execute("PRAGMA foreign_keys = ON")
 
 try:
@@ -280,3 +281,7 @@ try:
 
 finally:
     con.close()
+
+# Replace the existing database only after a successful build.
+TEMP_DB_PATH.replace(DB_PATH)
+print("\nExisting database safely replaced with the rebuilt database.")

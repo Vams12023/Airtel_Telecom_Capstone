@@ -14,7 +14,7 @@ from part_a_ingest import fetch_all, INGEST_STATS
 from mock_api import MockTicketAPI
 
 
-BASE = Path("/content/airtel-capstone")
+BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 CLEAN = DATA / "clean"
 OUTPUTS = BASE / "outputs"
