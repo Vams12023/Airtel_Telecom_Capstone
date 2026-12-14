@@ -1,0 +1,6 @@
+test_id,description,statistic,df,p_value,decision
+T1,One-sample test: mean resolution time differs from 24 hours,7.304176284104437,3491,3.439193180555653e-13,reject_H0
+T2,Independent test: weekday and weekend mean resolution times differ,-1.3413185632874687,3490,0.17990432259572048,fail_to_reject_H0
+T3,Paired test: mean agent resolution time improvement differs from zero,4.818961631162931,29,4.194968268798839e-05,reject_H0
+T4,One-way ANOVA: mean resolution times differ across four metro cities,12.381246932660217,3,4.963926223229926e-08,reject_H0
+T5,Chi-square test: ticket channel and city are associated,42.39083903174848,6,1.53930138850566e-07,reject_H0

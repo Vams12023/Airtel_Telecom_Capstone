@@ -1,0 +1,7 @@
+engine,query,seconds
+sqlite,q07_top_per_city,0.022408095999981014
+pandas,q07_top_per_city,0.02241024519989878
+duckdb,q07_top_per_city,0.023213880000002973
+sqlite,q08_usage_trend,0.1030429166000431
+pandas,q08_usage_trend,0.6249115780001375
+duckdb,q08_usage_trend,0.03305938839994269
