@@ -22,8 +22,8 @@ def main():
         guard_rows.append({
             "test_id": row["test_id"],
             "expected": row["expected"],
-            "actual": actual,
-            "passed": actual == row["expected"],
+            "got": actual,
+            "pass": actual == row["expected"],
         })
 
     guard_results = pd.DataFrame(guard_rows)
@@ -32,13 +32,13 @@ def main():
     timestamps = list(range(10)) + [10, 11, 59, 60, 61, 70]
     limiter = RateLimiter(max_calls=10, window_seconds=60)
     rate_rows = [
-        {"timestamp": t, "allowed": limiter.allow(t)}
-        for t in timestamps
+        {"index": i, "timestamp": t, "allowed": limiter.allow(t)}
+        for i, t in enumerate(timestamps)
     ]
     rate_results = pd.DataFrame(rate_rows)
     rate_results.to_csv(OUTPUTS / "rate_limit_results.csv", index=False)
 
-    guard_passed = int(guard_results["passed"].sum())
+    guard_passed = int(guard_results["pass"].sum())
     rate_allowed = int(rate_results["allowed"].sum())
     rate_denied = int((~rate_results["allowed"]).sum())
 
