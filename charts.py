@@ -32,7 +32,10 @@ def chart_city_bar(tickets):
         ax=ax
     )
 
-    ax.set_title("Average Resolution Time by City 2026")
+    ax.set_title(
+        f"{city_means.idxmax()} has the longest average resolution time "
+        f"({city_means.max():.2f} hours)"
+    )
     ax.set_xlabel("City")
     ax.set_ylabel("Average Resolution Hours")
     ax.set_ylim(bottom=0)
@@ -49,7 +52,10 @@ def chart_resolution_hist(tickets):
         bins=20
     )
 
-    ax.set_title("Distribution of Ticket Resolution Hours 2026")
+    ax.set_title(
+        f"Mean resolution time ({tickets['resolution_hours'].mean():.2f}h) "
+        f"vs median ({tickets['resolution_hours'].median():.2f}h)"
+    )
     ax.set_xlabel("Resolution Hours")
     ax.set_ylabel("Number of Tickets")
 
@@ -71,7 +77,20 @@ def chart_corr_heatmap(features):
         aspect="auto"
     )
 
-    ax.set_title("Subscriber Feature Correlation Matrix 2026")
+    pairs = correlation.where(
+        ~pd.DataFrame(
+            __import__("numpy").eye(len(correlation), dtype=bool),
+            index=correlation.index,
+            columns=correlation.columns
+        )
+    ).stack()
+
+    strongest = pairs.abs().idxmax()
+    value = pairs.loc[strongest]
+
+    ax.set_title(
+        f"{strongest[0]} vs {strongest[1]}: r = {value:.2f}"
+    )
     ax.set_xticks(range(len(correlation.columns)))
     ax.set_yticks(range(len(correlation.columns)))
 
