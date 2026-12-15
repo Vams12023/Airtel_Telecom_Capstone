@@ -106,8 +106,5 @@ def answer_question(question, chunks, embeddings, k=3, threshold=0.30):
     )
 
     answer = mock_answer(prompt)
-
-    if answer == FALLBACK:
-        return retrieved[0]["text"]
-
+    return answer
     return answer
