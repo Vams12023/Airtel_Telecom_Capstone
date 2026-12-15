@@ -32,3 +32,5 @@ data/*.sqlite3
 # Temporary files and logs
 *.log
 *.tmp
+data/care.db
+
