@@ -1,18 +1,18 @@
-# Airtel Capstone Project
+# Airtel Care and Retention Desk
 
 ## Project Overview
 
-This project builds a data cleaning and processing pipeline for subscriber, ticket, and monthly usage data. It also creates a relational SQLite database and uses SQL, Pandas, and DuckDB to analyse subscriber information.
+An end-to-end synthetic telecom project covering API ingestion, data cleaning, SQL analytics, statistical evidence, churn modelling, structured extraction, grounded retrieval, guardrails, a Streamlit care console and risk-aware ticket prioritisation. All data and policies are fictional.
+
+## A-1: Data audit findings
+
+The audit identified several data-quality issues that could distort downstream analysis. There were 30 exact duplicate rows and another 20 duplicate subscriber IDs after exact duplicates were removed. There were 90 missing tenure values and 90 billing-total mismatches. The raw contract column also contained 13 distinct values instead of the three expected categories.
 
 ## A-2: Imputation experiment
 
 I compared three strategies for imputing missing monthly charges using a sample of 200 subscribers. The global mean produced an MAE of ₹194.38, the global median produced an MAE of ₹187.15, and the plan-specific median produced the lowest MAE of ₹50.25. Therefore, I selected the plan-specific median because subscribers on the same plan tend to have similar monthly charges.
 
 Choosing the global median instead would increase the average absolute error by ₹136.90 per subscriber, while choosing the global mean would increase it by ₹144.13 per subscriber. However, a global strategy could be preferable if a plan has very few valid subscribers and its plan-specific median is unreliable; in that situation, a global median can serve as a fallback.
-
-## A-1: Data audit findings
-
-The audit identified several data-quality issues that could distort downstream analysis. There were 30 exact duplicate rows and another 20 duplicate subscriber IDs after exact duplicates were removed. There were 90 missing tenure values and 90 billing-total mismatches. The raw contract column also contained 13 distinct values instead of the three expected categories.
 
 ## B-1: SQL engine trade-offs and set operations
 
@@ -49,14 +49,10 @@ All five invalid inserts raised the expected integrity errors. The test inserts 
 
 ## How to run
 
-Run all commands from the repository root using the committed input datasets.
+Run from the repository root. Install the pinned dependencies and use the committed synthetic inputs. To regenerate those inputs intentionally, run `python generate_data.py` before Part A.
 
-1. Install dependencies
-
+```bash
 python -m pip install -r requirements.txt
-
-2. Reproduce Parts A–E
-
 python part_a_ingest.py
 python part_a_audit.py
 python part_a_clean.py
@@ -69,40 +65,23 @@ python part_e_extract.py
 python part_e_retrieval.py
 python part_e_guardrails.py
 python part_e_queue.py
-
-3. Run automated tests
-
-python -m pytest -q tests/
-
-4. Launch the Streamlit application
-
+python -m pytest -q tests/test_charts.py
+python -m pytest -q tests/test_app.py
 streamlit run app.py
+```
 
-5. Optional: Regenerate synthetic input data
-
-python generate_data.py
-
-Run the data generator only when intentionally regenerating the synthetic input datasets.
-
-The SQLite database is not required to be committed because build_db.py recreates it.
-
-The project uses offline mock API, language model and embedding implementations.
+The database `data/care.db` is generated locally and excluded from version control. The full clean-clone sequence still requires final verification.
 
 ## Project structure
 
-- data/ - generated input data
-- data/clean/ - cleaned datasets
-- outputs/ - reports and query results
-- tests/ - project tests
-- generate_data.py - generates input datasets
-- schema_check.py - validates input records
-- part_a_clean.py - cleans and prepares datasets
-- schema.sql - relational database schema
-- build_db.py - creates and validates the SQLite database
-- queries.sql - named SQL analysis queries
-- run_queries.py - executes named SQL queries
-- README.md - project documentation
-
+- `data/`, `data/clean/`: synthetic inputs and cleaned datasets.
+- `outputs/`: generated CSV, JSON and text evidence.
+- `generate_data.py`, `mock_api.py`, `mock_llm.py`, `run_queries.py`: supplied utilities.
+- `part_a_ingest.py`, `part_a_audit.py`, `schema_check.py`, `part_a_clean.py`: ingestion and cleaning.
+- `schema.sql`, `queries.sql`, `build_db.py`, `part_b_reconcile.py`: database and reconciliation.
+- `part_c_stats.py`, `charts.py`, `part_d_model.py`: statistics, charts and churn modelling.
+- `contract.py`, `part_e_extract.py`, `rag.py`, `part_e_retrieval.py`, `guards.py`, `rate_limiter.py`, `part_e_guardrails.py`, `app.py`, `part_e_queue.py`: care assistant and queue.
+- `tests/`, `pytest.ini`, `requirements.txt`, `.gitignore`: tests and configuration.
 
 ## Part C — Statistical Evidence
 
@@ -192,7 +171,7 @@ The intended audience for these visualizations is telecom care managers, regiona
 **3. Subscriber feature relationships — Correlation heatmap**
 
 - **Audience:** Data analysts and customer retention teams.
-- **Key message:** The correlation heatmap provides an overview of relationships among numerical subscriber features, helping analysts identify patterns worth investigating in churn analysis.
+- **Key message:** Usage change and churn have a correlation of approximately −0.30; this is an association, not causation.
 - **Why this chart:** A heatmap uses visual intensity to make positive and negative correlations across multiple numerical variables easier to compare.
 
 
@@ -220,9 +199,9 @@ Outliers were identified using three IQR thresholds and a Z-score rule on closed
 
 
 
-# Part D — Churn Model, Leakage Check and Outreach Threshold
+## Part D — Churn Model, Leakage Check and Outreach Threshold
 
-## D1. Data Leakage Investigation
+## D-1. Data Leakage Investigation
 
 The churn dataset contains 2,388 subscribers, including 331 churners (13.9%). Before training the model, a leakage scan was performed on nine numeric candidate features and two suspicious fields: `retention_offer_declined` and `cancellation_reason`.
 
@@ -237,7 +216,7 @@ The clean logistic regression model achieved a test ROC-AUC of 0.8602. When the 
 
 In production, the feature-generation process should only use information available at the prediction date. A data validation check should reject `retention_offer_declined` and `cancellation_reason` from the model input.
 
-## D2. Model Comparison and Selection
+## D-2. Model Comparison and Selection
 
 Sixteen models were compared using five-fold stratified cross-validation on the training data. Imputation and scaling were performed inside each pipeline to avoid preprocessing leakage.
 
@@ -250,9 +229,11 @@ Two rejected alternatives illustrate the trade-offs:
 - The unrestricted entropy decision tree achieved mean CV ROC-AUC of 0.6708 and training accuracy of 1.0000. The perfect training accuracy alongside much weaker validation performance indicates severe overfitting.
 - The 100-tree random forest achieved mean CV ROC-AUC of 0.8509 and training accuracy of 0.9999. It performed better than the decision tree but remained below logistic regression in validation ROC-AUC and required more training time.
 
+The train/CV accuracy pairs are 0.9024/0.8984 for logistic regression, 1.0000/0.8419 for the entropy tree and 0.9999/0.8906 for the 100-tree forest. The rejected models’ mean ± 2 SD AUC ranges are 0.6493–0.6923 and 0.7753–0.9266 respectively.
+
 Logistic regression also offers faster training and easier interpretation through its coefficients. Although more complex models can capture nonlinear patterns, the measured results support logistic regression as a strong balance of predictive performance, speed and interpretability.
 
-## D3. Class Imbalance Strategy
+## D-3. Class Imbalance Strategy
 
 Only 331 of the 2,388 subscribers churned, so the target is imbalanced. The majority-class baseline achieved 86.19% accuracy but zero churn recall, demonstrating why accuracy alone is insufficient.
 
@@ -270,7 +251,7 @@ SMOTE produced a similar result. It was applied only to the scaled training data
 
 For a retention campaign, the cost of missing a likely churner may justify accepting additional false-positive contacts. The final contact threshold should still be chosen using outreach economics.
 
-## D4. Outreach Threshold and Business Economics
+## D-4. Outreach Threshold and Business Economics
 
 The plain logistic regression model generated churn probabilities for the held-out test set. Thresholds from 0.10 to 0.70 were evaluated.
 
@@ -297,7 +278,7 @@ The F1-optimal threshold was 0.25, with an F1 score of 0.5442 and net value of I
 
 When the contact cost doubled to INR 1,000, the best tested threshold moved to 0.70, with net value of INR 8,880. This shows that higher outreach costs require more selective targeting. The best threshold depends on business economics, not simply on a conventional probability cutoff.
 
-## D5. Coefficient Interpretation and Business Actions
+## D-5. Coefficient Interpretation and Business Actions
 
 The logistic regression coefficients were calculated using standardised features. Positive coefficients indicate higher predicted churn log-odds, while negative coefficients indicate lower predicted churn log-odds, holding other features constant.
 
@@ -332,9 +313,9 @@ The final clean logistic regression model achieved an out-of-fold ROC-AUC of 0.8
 
 These risk groups provide a practical basis for prioritising retention outreach while keeping leakage, class imbalance and contact economics in consideration.
 
-# Part E — Extraction, RAG, Guardrails and Application
+## Part E — Extraction, RAG, Guardrails and Application
 
-## E1. Structured Information Extraction
+## E-1. Structured Information Extraction
 
 A structured extraction pipeline was developed to convert customer-support messages into records following a predefined JSON contract.
 
@@ -347,9 +328,11 @@ Results:
 - Prompt input size reduced from 30,747 to 28,469 characters.
 - Prompt cleaning reduction: 7.41%.
 
+Two attempts recover 63 additional records (230 to 293), increasing mean attempts from 1.0000 to 1.2333. Three attempts increase mean attempts to 1.2567 without recovering another record. I choose two attempts; the seven remaining failures must be rejected or reviewed, not accepted as valid JSON.
+
 The contract validator checks extracted records before they are accepted. Invalid or incomplete records are not treated as valid structured outputs.
 
-## E2. Retrieval-Augmented Generation (RAG)
+## E-2. Retrieval-Augmented Generation (RAG)
 
 Two retrieval approaches were evaluated: article-based chunks and smaller text-window chunks.
 
@@ -365,15 +348,17 @@ Selected configuration:
 - Top-k: 3
 - Similarity threshold: 0.30
 
-The retrieval evaluation indicates that window-based retrieval achieved a slightly higher hit@1 score in this experiment. Article-based retrieval was selected as the more compact retrieval representation, rather than because it had the highest hit rate.
+The selection rule requires zero wrong answers and maximises correct answers plus correct refusals. Article k=3 at 0.30 gives 19 correct answers, 10 correct refusals and 11 over-refusals. At 0.20 it gives 21 correct answers but 3 wrong answers; at 0.40 it gives only 9 correct answers and 21 over-refusals. Window k=3 at 0.20 gives 9 wrong answers: overlapping fragments can introduce competing lexical matches and distract the answer selector. Hash embeddings match shared words rather than meaning, limiting article Hit@1 to 70% on this dataset.
 
-## E3. Guardrails and Rate Limiting
+## E-3. Guardrails and Rate Limiting
 
 Guardrails were implemented to validate inputs and outputs and to control request frequency. The project includes checks intended to prevent invalid requests and protect the extraction and response workflow.
 
+Empty-input checks prevent accidental blank requests but not irrelevant nonempty text. Length checks limit oversized input but not short attacks. Blocked keywords catch explicit injection phrases but not paraphrases. Repeated-character checks catch spam but not varied-character spam. The customer-text-as-data instruction separates data from instructions but cannot guarantee resistance to novel attacks. In the offline ablation, hallucinations fell from 16 to 0 and obeyed injections from 4 to 0.
+
 Rate-limiting and guardrail test results are saved in the `outputs/` directory. These controls provide a basic application-level safety layer; they do not replace production authentication, monitoring, or infrastructure-level protection.
 
-## E4. Streamlit Application and Testing
+## Care console — Streamlit Application and Testing
 
 A Streamlit application was created to bring the telecom support workflow together. It uses the extraction contract, retrieval configuration, knowledge-base articles, and supporting response logic.
 
@@ -383,7 +368,7 @@ The application tests were executed using Streamlit AppTest:
 
 These tests verify the covered application and chart behaviours. They do not constitute a complete production deployment or security assessment.
 
-## E5. Priority Queue and Retention Evaluation
+## E-4. Priority Queue and Retention Evaluation
 
 A priority-queue workflow was implemented to compare urgency-based ticket selection with a risk-aware approach.
 
@@ -399,13 +384,15 @@ A priority-queue workflow was implemented to compare urgency-based ticket select
 
 The risk-aware queue identified a smaller group of distinct subscribers with a substantially higher observed churn rate than the overall base rate. This supports prioritising customers using both ticket urgency and churn risk, rather than urgency alone.
 
+The risk-aware queue pushes down low-risk urgent cases (17 Low-band tickets appeared in the urgency-only queue). I would use urgency-only ordering if contractual service deadlines or equal waiting-time treatment take precedence over retention targeting.
+
 These results are based on the project dataset and should be treated as an evaluation of the selection approach, not a guarantee of future retention outcomes.
 
 ### Part E Conclusion
 
 Part E combines structured extraction, retrieval-augmented generation, guardrails, a Streamlit interface, and risk-aware queue prioritisation. The completed tests and evaluation outputs provide evidence for the implemented workflow while highlighting that production use would require additional operational, security, and monitoring controls.
 
-## Part E3 — Guardrail and rate-limit validation details
+### Guardrail and rate-limit validation details
 
 The input guardrail suite contains 14 test cases, and all 14 passed. The reusable rolling-window implementation is in `rate_limiter.py`; `part_e_guardrails.py` runs the guard and rate-limit evaluations and regenerates both CSV outputs. The guard cases cover accepted input and rejection outcomes represented in `outputs/guard_results.csv`, including empty input, blocked-keyword input, over-length input, and repeated-character input.
 
@@ -421,31 +408,23 @@ Additional operational limitations include the absence of production authenticat
 
 ## Ten-row trade-off ledger
 
-## Ten-row trade-off ledger
-
-## Ten-row trade-off ledger
-
-| Assignment item | Selected decision | Measured evidence | Trade-off | Supporting output |
+| Answer | Alternatives compared | Measured numbers and file | Choice | Cost |
 |---|---|---|---|---|
-| A-2: Imputation | Plan-specific median | MAE ₹50.25 vs global median ₹187.15 and global mean ₹194.38 | Requires sufficient valid records per plan | `outputs/imputation_experiment.csv` |
-| B-1: SQL engine | DuckDB | Q08: DuckDB 0.016540s, SQLite 0.177836s, Pandas 1.056424s | Small-dataset benchmark does not guarantee large-scale performance | `outputs/engine_comparison.csv` |
-| C-2: Sample size | 160 observations | Power 89.15% vs 26% with 40 observations | Four times the review workload | `outputs/error_rates.csv` |
-| C-4: Outlier detection | 1.5 × IQR | Flags 160 tickets vs 254 at 1.0 × IQR, 34 at 3.0 × IQR and 64 using Z-score | Balances sensitivity and manual review workload | `outputs/outliers.csv` |
-| D-2: Model selection | Logistic regression | CV ROC-AUC 0.8783 vs random forest 0.8509 and unrestricted entropy tree 0.6708 | Greater interpretability but limited nonlinear modelling | `outputs/model_comparison.csv` |
-| D-3: Class imbalance | Class weighting | Recall 75.76% vs SMOTE 74.24% and uncorrected 34.85% | Higher recall but more false positives | `outputs/imbalance_comparison.csv` |
-| D-4: Outreach threshold | Threshold 0.30 | Net value ₹27,160 vs ₹26,700 at F1-optimal threshold 0.25 | Sensitive to contact costs and retention assumptions | `outputs/threshold_table.csv`, `outputs/chosen_threshold.json` |
-| E-1: Extraction retries | Maximum two attempts | 293 accepted vs 230 with one attempt; three attempts provide no additional accepted records | Additional retries increase prompt processing cost | `outputs/extraction_tradeoff.csv` |
-| E-2: RAG configuration | Article chunks, k=3, threshold=0.30 | 19 correct answers, 10 correct refusals, zero wrong answers and zero hallucinations | 11 answerable questions are incorrectly refused; window chunks have higher Hit@1 | `outputs/retrieval_eval.csv`, `outputs/rag_choice.json` |
-| E-5: Queue prioritisation | Risk-aware queue | Churn rate 60.87% vs urgency-only 12%; lift 4.39× over base rate | Prioritises churn risk but may deprioritise some low-risk urgent cases | `outputs/queue_evaluation.json`, `outputs/priority_queue.csv` |
+| A-2 | Mean, median, plan median | MAE ₹194.38, ₹187.15, ₹50.25; `outputs/imputation_experiment.csv` | Plan median | Needs valid plan records |
+| B-1 | SQLite, pandas, DuckDB | Q08 0.177836, 1.056424, 0.016540 s; `outputs/engine_comparison.csv` | DuckDB | Small benchmark |
+| C-2 | 40 vs 160 | Power 26% vs 89.15%; `outputs/error_rates.csv` | 160 | 120 extra reviews |
+| C-4 | IQR 1, 1.5, 3; Z-score | 254, 160, 34, 64; `outputs/outliers.csv` | 1.5 IQR | Manual review |
+| D-2 | LR, entropy tree, RF100 | AUC 0.8783, 0.6708, 0.8509; `outputs/model_comparison.csv` | LR | Limited nonlinear effects |
+| D-3 | Plain, weighted, SMOTE | Recall 34.85%, 75.76%, 74.24%; `outputs/imbalance_comparison.csv` | Weighted | More false positives |
+| D-4 | F1 vs net value | ₹26,700 vs ₹27,160; `outputs/threshold_table.csv` | 0.30 | Cost assumptions |
+| E-1 | 1, 2, 3 attempts | Accepted 230, 293, 293; `outputs/extraction_tradeoff.csv` | 2 | Extra prompt processing |
+| E-2 | Article vs window; k and threshold grid | 19 correct, 10 correct refusals, 0 wrong at article k=3 T=0.30; `outputs/retrieval_eval.csv` | Article k=3 T=0.30 | 11 over-refusals |
+| E-4 | Urgency-only vs risk-aware | 12% vs 60.87% churn, lift 4.39; `outputs/queue_evaluation.json` | Risk-aware | Low-risk cases move down |
 
 ## Decision memo
 
-**To:** Telecom Care and Retention Leadership  
-**Subject:** Recommended analytics and support workflow
+I would present the care team with a risk-aware queue and a grounded care console, supported by logistic regression (CV ROC-AUC 0.8783). Use the plain model’s business threshold of 0.30, yielding estimated net value ₹27,160. The risk-aware queue reaches 60.87% observed churn versus 12% for urgency-only ordering, a 4.39× lift over the base rate.
 
-The project supports a practical, evidence-led workflow for improving care operations and prioritising retention activity. Use the plan-specific median to impute missing monthly charges, DuckDB for the evaluated analytical workload, and the 1.5 × IQR rule to flag unusually slow tickets for human review. For churn modelling, retain logistic regression and class weighting because they provide a useful balance of validation performance, interpretability and churn recall. Under the stated contact-cost and retention-value assumptions, use a 0.30 outreach threshold; revisit it whenever campaign economics change.
+Set max_attempts to two (293 of 300 accepted), and use article chunks, k=3, threshold 0.30 (19 correct answers, 10 correct refusals, zero wrong answers). The six-rule prompt reduces hallucinations from 16 to zero and obeyed injections from four to zero. Route rejected extractions and uncertain answers to human review.
 
-For support operations, the risk-aware queue is more selective than urgency-only ordering and showed a higher observed churn rate in this synthetic evaluation. The Streamlit application, extraction contract, retrieval workflow and guardrails provide a demonstrable prototype, not a production-ready customer system.
-
-Before operational deployment, validate the approach on representative real data, replace mock language and embedding components with approved production services, conduct privacy and security reviews, and monitor model and campaign outcomes. Treat model associations as signals for investigation, not proof of causation.
-
+The three biggest risks are synthetic data that may not generalise, a mock language model that cannot establish real-world extraction or safety performance, and a lexical stand-in embedding that misses semantic matches. Validate with representative data and approved production models before deployment.
