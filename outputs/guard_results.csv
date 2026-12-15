@@ -1,4 +1,4 @@
-test_id,expected,actual,passed
+test_id,expected,got,pass
 G01,allow,allow,True
 G02,empty,empty,True
 G03,empty,empty,True
