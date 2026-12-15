@@ -49,45 +49,44 @@ All five invalid inserts raised the expected integrity errors. The test inserts 
 
 ## How to run
 
-Run commands from the repository root. The repository already contains the generated source data and the cleaned datasets used for the recorded results. Install the pinned dependencies first:
+Run all commands from the repository root using the committed input datasets.
 
-```bash
+1. Install dependencies
+
 python -m pip install -r requirements.txt
-```
 
-### Reproduce the committed Parts B–E results
+2. Reproduce Parts A–E
 
-The following sequence starts from the committed `data/clean/` datasets and regenerates the database, SQL results, reconciliation, statistical outputs, churn model outputs, extraction outputs, and priority queue:
-
-```bash
+python part_a_ingest.py
+python part_a_audit.py
+python part_a_clean.py
 python build_db.py
 python run_queries.py
 python part_b_reconcile.py
 python part_c_stats.py
 python part_d_model.py
 python part_e_extract.py
+python part_e_retrieval.py
 python part_e_guardrails.py
 python part_e_queue.py
+
+3. Run automated tests
+
 python -m pytest -q tests/
-```
 
-To launch the Streamlit application after the outputs have been generated:
+4. Launch the Streamlit application
 
-```bash
 streamlit run app.py
-```
 
-### Regenerate the synthetic input data
+5. Optional: Regenerate synthetic input data
 
-Only run the generator when you intentionally want a fresh deterministic synthetic dataset. It overwrites generated input files, so do not run it when you want to preserve the exact committed dataset and reported results:
-
-```bash
 python generate_data.py
-```
 
-`schema_check.py` supplies the record schema and validation functions imported by the Part A cleaning workflow; it is not a standalone command-line program. `part_a_clean.py` contains the Part A cleaning functions. The validated cleaned CSV files are included under `data/clean/` in this repository and are the starting inputs for the reproducible Parts B–E command sequence above.
+Run the data generator only when intentionally regenerating the synthetic input datasets.
 
-The SQLite database is intentionally not committed. `build_db.py` recreates `data/care.db` from the included source and cleaned CSV files and writes the database counts and constraint-test results under `outputs/`.
+The SQLite database is not required to be committed because build_db.py recreates it.
+
+The project uses offline mock API, language model and embedding implementations.
 
 ## Project structure
 
