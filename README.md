@@ -421,18 +421,22 @@ Additional operational limitations include the absence of production authenticat
 
 ## Ten-row trade-off ledger
 
-| Assignment item | Decision | Evidence used | Trade-off / limitation |
-|---|---|---|---|
-| A-2 — Missing monthly charges | Use the plan-specific median; MAE ₹50.25. | Global mean MAE ₹194.38; global median MAE ₹187.15; plan-specific median MAE ₹50.25. | Best measured error on the experiment sample; a global median may be a safer fallback for a plan with too few valid observations. |
-| B-1 — SQL engine for large analytical workload | Prefer DuckDB for the stated 100-million-row nightly analytical scenario. | Latest five-run averages: q07 SQLite 0.026211 s, Pandas 0.026327 s, DuckDB 0.012182 s; q08 SQLite 0.177836 s, Pandas 1.056424 s, DuckDB 0.016540 s. | DuckDB was fastest on this small benchmark; large-scale performance must be confirmed on representative hardware and data volumes. |
-| C-2 — Sample size for resolution-time review | Use 160 observations when stronger power is required. | At a true mean of 28 hours, simulated rejection rate was 89.15% for n=160 versus 26.00% for n=40; at a true mean of 24 hours, rates were 5.55% and 6.85%. | The larger sample requires four times as many ticket reviews as n=40. |
-| C-4 — Slow-ticket outlier review | Use the 1.5 × IQR rule as the initial manual-review trigger. | It flags 160 tickets, compared with 254 at 1.0 × IQR, 34 at 3.0 × IQR and 64 using the Z-score rule. | A practical sensitivity/workload balance, but statistical outliers are not automatically service failures and require human review. |
-| D-2 — Churn model | Select logistic regression. | Mean five-fold CV ROC-AUC 0.8783 (SD 0.0279), above the unrestricted decision tree (0.6708) and 100-tree random forest (0.8509). | Offers strong measured validation performance and interpretability; may not capture every nonlinear relationship. |
-| D-3 — Class-imbalance handling | Use class-weighted logistic regression for the retention call-list strategy. | Recall 0.7576 and F1 0.5000, compared with recall 0.3485 and F1 0.4554 without correction. | Higher recall comes with lower precision (0.3731) and accuracy (0.7908), so more false-positive contacts are expected. |
-| D-4 — Outreach threshold | Select 0.30 using the stated business-value assumptions. | Estimated net value ₹27,160 at 0.30 versus ₹26,700 at the F1-optimal threshold 0.25. | Depends on assumed ₹500 contact cost, 35% retention success and ₹4,800 retained-subscriber value; revised economics can change the threshold. |
-| E-1 — Extraction retries | Use a maximum of two attempts. | 293 accepted records, 7 rejected records and 100% issue-type agreement in the recorded evaluation. | Retry feedback can recover invalid outputs, but the results use an offline mock extractor and do not establish real-LLM accuracy. |
-| E-2 — RAG chunking and retrieval | Select article chunks with top-k 3 and similarity threshold 0.30. | Article Hit@1 70.00% with 16 chunks; window Hit@1 73.33% with 44 chunks. | Article strategy uses fewer chunks and was selected for compactness, although window retrieval scored 3.33 percentage points higher on Hit@1. |
-| E-4 — Support application | Use a Streamlit interface and validate it with AppTest. | Five application tests passed; three chart tests passed. | Provides a usable project demonstration; test coverage does not replace production deployment, security, accessibility or operational testing. |
+## Ten-row trade-off ledger
+
+## Ten-row trade-off ledger
+
+| Assignment item | Selected decision | Measured evidence | Trade-off | Supporting output |
+|---|---|---|---|---|
+| A-2: Imputation | Plan-specific median | MAE ₹50.25 vs global median ₹187.15 and global mean ₹194.38 | Requires sufficient valid records per plan | `outputs/imputation_experiment.csv` |
+| B-1: SQL engine | DuckDB | Q08: DuckDB 0.016540s, SQLite 0.177836s, Pandas 1.056424s | Small-dataset benchmark does not guarantee large-scale performance | `outputs/engine_comparison.csv` |
+| C-2: Sample size | 160 observations | Power 89.15% vs 26% with 40 observations | Four times the review workload | `outputs/error_rates.csv` |
+| C-4: Outlier detection | 1.5 × IQR | Flags 160 tickets vs 254 at 1.0 × IQR, 34 at 3.0 × IQR and 64 using Z-score | Balances sensitivity and manual review workload | `outputs/outliers.csv` |
+| D-2: Model selection | Logistic regression | CV ROC-AUC 0.8783 vs random forest 0.8509 and unrestricted entropy tree 0.6708 | Greater interpretability but limited nonlinear modelling | `outputs/model_comparison.csv` |
+| D-3: Class imbalance | Class weighting | Recall 75.76% vs SMOTE 74.24% and uncorrected 34.85% | Higher recall but more false positives | `outputs/imbalance_comparison.csv` |
+| D-4: Outreach threshold | Threshold 0.30 | Net value ₹27,160 vs ₹26,700 at F1-optimal threshold 0.25 | Sensitive to contact costs and retention assumptions | `outputs/threshold_table.csv`, `outputs/chosen_threshold.json` |
+| E-1: Extraction retries | Maximum two attempts | 293 accepted vs 230 with one attempt; three attempts provide no additional accepted records | Additional retries increase prompt processing cost | `outputs/extraction_tradeoff.csv` |
+| E-2: RAG configuration | Article chunks, k=3, threshold=0.30 | 19 correct answers, 10 correct refusals, zero wrong answers and zero hallucinations | 11 answerable questions are incorrectly refused; window chunks have higher Hit@1 | `outputs/retrieval_eval.csv`, `outputs/rag_choice.json` |
+| E-5: Queue prioritisation | Risk-aware queue | Churn rate 60.87% vs urgency-only 12%; lift 4.39× over base rate | Prioritises churn risk but may deprioritise some low-risk urgent cases | `outputs/queue_evaluation.json`, `outputs/priority_queue.csv` |
 
 ## Decision memo
 
