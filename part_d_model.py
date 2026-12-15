@@ -377,7 +377,7 @@ print("\nSaved:", comparison_path)
 # STEP 17 - MODEL COMPARISON IMPORTS
 # ============================================================
 
-from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.model_selection import StratifiedKFold, cross_validate, cross_val_predict
 
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.tree import DecisionTreeClassifier
@@ -557,6 +557,7 @@ print("Saved:", comparison_path)
 from imblearn.over_sampling import SMOTE
 from sklearn.metrics import (
     accuracy_score,
+    confusion_matrix,
     precision_score,
     recall_score,
     f1_score,

@@ -20,10 +20,10 @@ I benchmarked SQLite, Pandas, and DuckDB for Queries 7 and 8 using five runs per
 
 | Query | SQLite (seconds) | Pandas (seconds) | DuckDB (seconds) |
 |---|---:|---:|---:|
-| q07_top_per_city | 0.022408 | 0.022410 | 0.023214 |
-| q08_usage_trend | 0.103043 | 0.624912 | 0.033059 |
+| q07_top_per_city | 0.026211 | 0.026327 | 0.012182 |
+| q08_usage_trend | 0.177836 | 1.056424 | 0.016540 |
 
-For a nightly analytical workload involving 100 million rows, I would choose DuckDB as the preferred engine. DuckDB performed the usage-trend calculation fastest in this benchmark, taking 0.033059 seconds compared with 0.103043 seconds in SQLite and 0.624912 seconds in Pandas. Query 7 timings were very close across all three engines, so there was no meaningful advantage for that query in this small benchmark.
+For a nightly analytical workload involving 100 million rows, I would choose DuckDB as the preferred engine. In the latest recorded benchmark, DuckDB was fastest for both queries: 0.012182 seconds for q07 and 0.016540 seconds for q08. For q08, this compares with 0.177836 seconds in SQLite and 1.056424 seconds in Pandas. These are measured averages from five runs on the project dataset; they are not a prediction of 100-million-row performance.
 
 These measurements were taken on the assignment's relatively small dataset and should not be treated as a prediction of execution time on 100 million rows. A production decision should also consider memory requirements, hardware, data layout, concurrency, and benchmarks using representative large datasets.
 
@@ -49,15 +49,45 @@ All five invalid inserts raised the expected integrity errors. The test inserts 
 
 ## How to run
 
-Run these commands from the repository root:
+Run commands from the repository root. The repository already contains the generated source data and the cleaned datasets used for the recorded results. Install the pinned dependencies first:
 
-- python generate_data.py
-- python schema_check.py
-- python part_a_audit.py
-- python part_a_ingest.py
-- python part_a_clean.py
+```bash
+python -m pip install -r requirements.txt
+```
 
-The data generator should be run only when generating a fresh set of input data. Do not rerun it when continuing work with the existing generated data.
+### Reproduce the committed Parts B–E results
+
+The following sequence starts from the committed `data/clean/` datasets and regenerates the database, SQL results, reconciliation, statistical outputs, churn model outputs, extraction outputs, and priority queue:
+
+```bash
+python build_db.py
+python run_queries.py
+python part_b_reconcile.py
+python part_c_stats.py
+python part_d_model.py
+python part_e_extract.py
+python part_e_guardrails.py
+python part_e_queue.py
+python -m pytest -q tests/
+```
+
+To launch the Streamlit application after the outputs have been generated:
+
+```bash
+streamlit run app.py
+```
+
+### Regenerate the synthetic input data
+
+Only run the generator when you intentionally want a fresh deterministic synthetic dataset. It overwrites generated input files, so do not run it when you want to preserve the exact committed dataset and reported results:
+
+```bash
+python generate_data.py
+```
+
+`schema_check.py` supplies the record schema and validation functions imported by the Part A cleaning workflow; it is not a standalone command-line program. `part_a_clean.py` contains the Part A cleaning functions. The validated cleaned CSV files are included under `data/clean/` in this repository and are the starting inputs for the reproducible Parts B–E command sequence above.
+
+The SQLite database is intentionally not committed. `build_db.py` recreates `data/care.db` from the included source and cleaned CSV files and writes the database counts and constraint-test results under `outputs/`.
 
 ## Project structure
 
@@ -375,4 +405,44 @@ These results are based on the project dataset and should be treated as an evalu
 ### Part E Conclusion
 
 Part E combines structured extraction, retrieval-augmented generation, guardrails, a Streamlit interface, and risk-aware queue prioritisation. The completed tests and evaluation outputs provide evidence for the implemented workflow while highlighting that production use would require additional operational, security, and monitoring controls.
+
+## Part E3 — Guardrail and rate-limit validation details
+
+The input guardrail suite contains 14 test cases, and all 14 passed. The reusable rolling-window implementation is in `rate_limiter.py`; `part_e_guardrails.py` runs the guard and rate-limit evaluations and regenerates both CSV outputs. The guard cases cover accepted input and rejection outcomes represented in `outputs/guard_results.csv`, including empty input, blocked-keyword input, over-length input, and repeated-character input.
+
+The rolling-window rate limiter is configured for a maximum of 10 accepted calls in a 60-second window. The 16 recorded timestamp tests produced 13 allowed calls and 3 denied calls. The boundary behavior is consistent with a rolling interval of `(current_time - 60, current_time]`: calls at timestamps 0–9 are allowed; calls at 10, 11 and 59 are denied while the first ten calls remain in the window; calls at 60, 61 and 70 are allowed as older calls leave the window. The recorded test cases are in `outputs/rate_limit_results.csv`.
+
+## Project limitations and risks
+
+1. **Synthetic data:** The subscriber, ticket, plan, usage and support data are synthetic. Statistical relationships, churn rates, model performance and business-value estimates may not generalise to real Airtel customers or production operations.
+2. **Stand-in language model:** Extraction and answer generation use the offline mock implementation in `mock_llm.py`, not a deployed or externally hosted language model. The extraction agreement and acceptance results demonstrate the project workflow against the supplied mock, not production LLM quality.
+3. **Stand-in embedding model:** Retrieval uses the deterministic hashed bag-of-words embedding in `mock_llm.py`. It captures token overlap rather than semantic meaning, so the measured Hit@1 results should not be interpreted as the expected performance of a production embedding model.
+
+Additional operational limitations include the absence of production authentication, observability, deployment hardening and a real customer-data privacy assessment. The application tests validate the implemented test cases, not a complete production security review.
+
+## Ten-row trade-off ledger
+
+| Assignment item | Decision | Evidence used | Trade-off / limitation |
+|---|---|---|---|
+| A-2 — Missing monthly charges | Use the plan-specific median; MAE ₹50.25. | Global mean MAE ₹194.38; global median MAE ₹187.15; plan-specific median MAE ₹50.25. | Best measured error on the experiment sample; a global median may be a safer fallback for a plan with too few valid observations. |
+| B-1 — SQL engine for large analytical workload | Prefer DuckDB for the stated 100-million-row nightly analytical scenario. | Latest five-run averages: q07 SQLite 0.026211 s, Pandas 0.026327 s, DuckDB 0.012182 s; q08 SQLite 0.177836 s, Pandas 1.056424 s, DuckDB 0.016540 s. | DuckDB was fastest on this small benchmark; large-scale performance must be confirmed on representative hardware and data volumes. |
+| C-2 — Sample size for resolution-time review | Use 160 observations when stronger power is required. | At a true mean of 28 hours, simulated rejection rate was 89.15% for n=160 versus 26.00% for n=40; at a true mean of 24 hours, rates were 5.55% and 6.85%. | The larger sample requires four times as many ticket reviews as n=40. |
+| C-4 — Slow-ticket outlier review | Use the 1.5 × IQR rule as the initial manual-review trigger. | It flags 160 tickets, compared with 254 at 1.0 × IQR, 34 at 3.0 × IQR and 64 using the Z-score rule. | A practical sensitivity/workload balance, but statistical outliers are not automatically service failures and require human review. |
+| D-2 — Churn model | Select logistic regression. | Mean five-fold CV ROC-AUC 0.8783 (SD 0.0279), above the unrestricted decision tree (0.6708) and 100-tree random forest (0.8509). | Offers strong measured validation performance and interpretability; may not capture every nonlinear relationship. |
+| D-3 — Class-imbalance handling | Use class-weighted logistic regression for the retention call-list strategy. | Recall 0.7576 and F1 0.5000, compared with recall 0.3485 and F1 0.4554 without correction. | Higher recall comes with lower precision (0.3731) and accuracy (0.7908), so more false-positive contacts are expected. |
+| D-4 — Outreach threshold | Select 0.30 using the stated business-value assumptions. | Estimated net value ₹27,160 at 0.30 versus ₹26,700 at the F1-optimal threshold 0.25. | Depends on assumed ₹500 contact cost, 35% retention success and ₹4,800 retained-subscriber value; revised economics can change the threshold. |
+| E-1 — Extraction retries | Use a maximum of two attempts. | 293 accepted records, 7 rejected records and 100% issue-type agreement in the recorded evaluation. | Retry feedback can recover invalid outputs, but the results use an offline mock extractor and do not establish real-LLM accuracy. |
+| E-2 — RAG chunking and retrieval | Select article chunks with top-k 3 and similarity threshold 0.30. | Article Hit@1 70.00% with 16 chunks; window Hit@1 73.33% with 44 chunks. | Article strategy uses fewer chunks and was selected for compactness, although window retrieval scored 3.33 percentage points higher on Hit@1. |
+| E-4 — Support application | Use a Streamlit interface and validate it with AppTest. | Five application tests passed; three chart tests passed. | Provides a usable project demonstration; test coverage does not replace production deployment, security, accessibility or operational testing. |
+
+## Decision memo
+
+**To:** Telecom Care and Retention Leadership  
+**Subject:** Recommended analytics and support workflow
+
+The project supports a practical, evidence-led workflow for improving care operations and prioritising retention activity. Use the plan-specific median to impute missing monthly charges, DuckDB for the evaluated analytical workload, and the 1.5 × IQR rule to flag unusually slow tickets for human review. For churn modelling, retain logistic regression and class weighting because they provide a useful balance of validation performance, interpretability and churn recall. Under the stated contact-cost and retention-value assumptions, use a 0.30 outreach threshold; revisit it whenever campaign economics change.
+
+For support operations, the risk-aware queue is more selective than urgency-only ordering and showed a higher observed churn rate in this synthetic evaluation. The Streamlit application, extraction contract, retrieval workflow and guardrails provide a demonstrable prototype, not a production-ready customer system.
+
+Before operational deployment, validate the approach on representative real data, replace mock language and embedding components with approved production services, conduct privacy and security reviews, and monitor model and campaign outcomes. Treat model associations as signals for investigation, not proof of causation.
 

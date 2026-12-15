@@ -38,6 +38,19 @@ def build_prompt(text, feedback=""):
     return prompt
 
 
+def parse(raw):
+    """Parse a model response as one JSON object."""
+    try:
+        result = json.loads(raw)
+    except (json.JSONDecodeError, TypeError) as error:
+        raise ValueError("Response is not valid JSON") from error
+
+    if not isinstance(result, dict):
+        raise ValueError("Response must be a JSON object")
+
+    return result
+
+
 def check(result):
     problems = []
 

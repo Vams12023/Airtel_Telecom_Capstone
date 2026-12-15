@@ -17,7 +17,7 @@ con.execute("PRAGMA foreign_keys = ON")
 
 try:
     text = SQL_PATH.read_text(encoding="utf-8")
-    parts = re.split(r"^-- name: (\\w+)\\s*$", text, flags=re.M)
+    parts = re.split(r"^-- name: (\w+)\s*$", text, flags=re.M)
 
     for name, sql in zip(parts[1::2], parts[2::2]):
         df = pd.read_sql_query(sql.strip().rstrip(";"), con)
