@@ -910,3 +910,64 @@ def run_imputation_experiment(clean):
     print("Training subscribers:", len(training))
 
     return experiment
+
+
+def main():
+
+    raw, plans, usage = load_inputs()
+
+    create_audit_report(raw, plans)
+
+    clean, rejected_subscribers, stats = clean_subscribers(
+        raw, plans
+    )
+
+    sha256_run1 = hashlib.sha256(
+        (CLEAN / "subscribers.csv").read_bytes()
+    ).hexdigest()
+
+    clean, rejected_subscribers, stats = clean_subscribers(
+        raw.copy(), plans.copy()
+    )
+
+    sha256_run2 = hashlib.sha256(
+        (CLEAN / "subscribers.csv").read_bytes()
+    ).hexdigest()
+
+    assert sha256_run1 == sha256_run2, "Reproducibility check failed"
+
+    tickets, rejected_tickets, ingest_report = (
+        ingest_and_clean_tickets(clean)
+    )
+
+    clean_usage, rejected_usage = clean_monthly_usage(
+        usage, clean
+    )
+
+    write_validation_report(
+        raw, read_csv_strings(CLEAN / "subscribers.csv")
+    )
+
+    write_rejected_report(
+        rejected_subscribers,
+        rejected_tickets,
+        rejected_usage
+    )
+
+    write_clean_log(
+        stats,
+        tickets,
+        clean_usage,
+        rejected_tickets,
+        rejected_usage,
+        sha256_run1,
+        sha256_run2
+    )
+
+    run_imputation_experiment(clean)
+
+    print("\nPart A completed successfully!")
+
+
+if __name__ == "__main__":
+    main()
